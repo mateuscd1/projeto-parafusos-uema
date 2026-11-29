@@ -1,0 +1,4 @@
+tensorflow==2.18.*
+tf-keras==2.18.*
+opencv-python
+matplotlib

@@ -1,14 +1,19 @@
-# Classificador de Parafusos com Teachable Machine
+# Classificador de Pontas de Ferramenta com Teachable Machine
 
 Projeto de Visão Computacional: classificação em tempo real, pela webcam, do
-tipo de cabeça de parafuso (**Fenda**, **Phillips** e **Allen**) usando uma CNN
-treinada no [Teachable Machine](https://teachablemachine.withgoogle.com/) e
+tipo de **ponta da ferramenta** (**Fenda**, **Phillips** e **Allen**) usando uma
+CNN treinada no [Teachable Machine](https://teachablemachine.withgoogle.com/) e
 executada em Python com TensorFlow/Keras e OpenCV.
+
+> **Observação:** a proposta original era classificar a cabeça dos parafusos.
+> Como eu não tinha esses parafusos e não consegui encontrá-los, o modelo foi
+> treinado com a **ponta das ferramentas** correspondentes (chave de fenda,
+> chave Phillips e chave Allen), que têm o mesmo formato de encaixe.
 
 ## Objetivo
 
 Treinar uma rede neural convolucional capaz de reconhecer **objetos pequenos**
-(o encaixe da cabeça de um parafuso) e usá-la em tempo real pela webcam,
+(a ponta de uma chave de fenda, Phillips ou Allen) e usá-la em tempo real pela webcam,
 mostrando a classe prevista, a confiança de cada classe e o FPS. O projeto
 inclui um script de avaliação que gera as métricas e a matriz de confusão em
 um conjunto de teste separado.
@@ -17,13 +22,13 @@ um conjunto de teste separado.
 
 | Índice | Classe       | Descrição                                          |
 |:------:|--------------|----------------------------------------------------|
-| 0      | `Fenda`      | Encaixe reto, de uma única ranhura                 |
-| 1      | `Phillips`   | Encaixe em cruz                                    |
-| 2      | `Allen`      | Encaixe sextavado interno                          |
-| 3      | `Background` | Sem parafuso ou ferramenta (só o fundo, mãos etc.) |
+| 0      | `Fenda`      | Chave de fenda: ponta chata, de lâmina reta        |
+| 1      | `Phillips`   | Chave Phillips: ponta em cruz                      |
+| 2      | `Allen`      | Chave Allen: ponta sextavada (chave em "L")        |
+| 3      | `Background` | Sem ferramenta (só o fundo, mãos etc.)             |
 
-A classe `Background` impede que o modelo "invente" um parafuso quando não há
-nada na frente da câmera.
+A classe `Background` impede que o modelo "invente" uma ferramenta quando não
+há nada na frente da câmera.
 
 ## Treinamento no Teachable Machine
 
@@ -102,7 +107,7 @@ python classificador_webcam.py --modelo modelo/keras_model.h5 --labels modelo/la
 ```
 
 O modelo analisa o **quadrado central** da imagem (destacado na tela).
-Posicione o parafuso dentro dele.
+Posicione a ponta da ferramenta dentro dele.
 
 ### Teclas
 

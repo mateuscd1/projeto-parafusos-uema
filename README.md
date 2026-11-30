@@ -110,6 +110,7 @@ Posicione o parafuso dentro dele.
 |-------------|----------------------------------------------------------|
 | `R`         | Inicia/para a gravação do vídeo (salvo em `videos/`)     |
 | `S`         | Salva um print da tela (em `prints/`)                    |
+| `1` a `4`   | Salva o recorte central em `teste/<Classe>/` (1 = Fenda, 2 = Phillips, 3 = Allen, 4 = Background) |
 | `Q` / `Esc` | Sai do programa                                          |
 
 ### Avaliação no conjunto de teste
@@ -131,21 +132,70 @@ matriz de confusão, e salva a matriz em `matriz_confusao.png`.
 
 ### Conjunto de teste
 
+O conjunto de teste tem **219 imagens que não foram usadas no treino**,
+capturadas em outra sessão com as teclas `1` a `4` do classificador (recorte
+central de 224×224, como no Teachable Machine), em cenários diferentes dos do
+treino: outra mesa, folha branca, monitor ao fundo e parafusos mais longe da câmera.
+
 | Classe     | Precisão | Recall | F1   | Amostras |
 |------------|---------:|-------:|-----:|---------:|
-| Fenda      |          |        |      |          |
-| Phillips   |          |        |      |          |
-| Allen      |          |        |      |          |
-| Background |          |        |      |          |
+| Fenda      | 0.66     | 0.94   | 0.78 | 52       |
+| Phillips   | 0.77     | 0.98   | 0.86 | 50       |
+| Allen      | 1.00     | 0.66   | 0.79 | 64       |
+| Background | 0.92     | 0.68   | 0.78 | 53       |
 
-**Acurácia geral:** _(preencher)_
+**Acurácia geral:** 80,37% (176 de 219 imagens)
+
+Matriz de confusão (linhas = classe real, colunas = classe prevista):
+
+| Real / Previsto  | Fenda | Phillips | Allen | Background |
+|------------------|------:|---------:|------:|-----------:|
+| Fenda            | **49**| 3        | 0     | 0          |
+| Phillips         | 0     | **49**   | 0     | 1          |
+| Allen            | 10    | 10       | **42**| 2          |
+| Background       | 15    | 2        | 0     | **36**     |
 
 ![Matriz de confusão](matriz_confusao.png)
 
 ### Discussão
 
-_(Comentar os acertos e erros: quais classes o modelo confunde, o efeito da
-iluminação e da distância, as limitações e as possíveis melhorias.)_
+**Acertos.** Fenda e Phillips têm recall alto (0,94 e 0,98): quando um desses
+parafusos aparece com a cabeça visível, o modelo quase sempre acerta. Allen tem
+precisão de 1,00, ou seja, toda vez que o modelo respondeu "Allen" ele estava
+certo.
+
+**Erros do Allen (22 imagens).** Quase todos os erros do Allen são imagens em
+que o parafuso aparece **pequeno, longe da câmera, na borda do quadro ou de
+lado**, de forma que o sextavado interno não aparece. Nessas condições sobra
+apenas um cilindro metálico na mão, e o modelo chuta Fenda ou Phillips. É o
+problema central de *tiny objects*: o detalhe que diferencia as classes (o
+formato do encaixe) ocupa poucos pixels depois que a imagem é reduzida para
+224×224. No treino, o Allen aparecia em geral maior e com a cabeça voltada para
+a câmera.
+
+**Erros do Background (17 imagens).** No treino, o Background era quase só a
+parede branca e a mão. No teste apareceram cenas novas (folha branca sobre a
+mesa, monitor, a borda escura da mesa e um objeto cilíndrico) e o modelo
+classificou a maioria delas como **Fenda**. Ele aprendeu "parede lisa = fundo";
+uma linha escura e fina, como a borda da mesa, lembra a ranhura reta da Fenda.
+Por isso a precisão da Fenda cai para 0,66: ela virou a classe "de sobra" para
+o que o modelo não conhece.
+
+**Iluminação e distância.** Com o parafuso perto e bem iluminado, os acertos
+são consistentes. A distância é o fator que mais derruba o desempenho, mais do
+que a luz.
+
+**Limitações.** O modelo depende de o encaixe estar visível e grande no
+quadrado central, e o fundo do treino era pouco variado (sempre a mesma parede).
+
+**Possíveis melhorias.**
+- Coletar o Background em mais ambientes (mesa, papel, monitor, objetos
+  quaisquer) para o modelo parar de usar a Fenda como classe "de sobra".
+- Coletar mais amostras de Allen de longe, na borda do quadro e inclinado.
+- Recortar uma região menor do centro (zoom digital) antes de classificar, para
+  o encaixe ocupar mais pixels.
+- Usar um limiar de confiança: abaixo de ~70%, mostrar "incerto" em vez de
+  uma classe.
 
 ## Tecnologias
 

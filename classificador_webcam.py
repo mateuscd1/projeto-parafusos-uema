@@ -11,6 +11,8 @@ Como usar:
 Teclas:
     R  -> inicia/para a gravação do vídeo de resultado (salvo em ./videos)
     S  -> salva um print da tela (./prints)
+    1..4 -> salva o recorte central (224x224, sem o painel) em ./teste/<Classe>
+            1 = 1ª classe do labels.txt, 2 = 2ª, ... (monta o conjunto de teste)
     Q ou ESC -> sair
 """
 
@@ -31,6 +33,7 @@ os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
 import tensorflow as tf  # noqa: E402
 
 TAMANHO_ENTRADA = 224  # o Teachable Machine usa imagens 224x224
+INTERVALO_CAPTURA = 0.25  # segundos mínimos entre capturas (segurar a tecla não gera fotos repetidas)
 
 # Cor (BGR) usada para cada classe na tela
 CORES = {
@@ -93,6 +96,39 @@ def preprocessar(recorte_bgr):
     return np.expand_dims(img, axis=0)  # formato (1, 224, 224, 3)
 
 
+def abrir_camera(indice):
+    """Abre a webcam. No Windows tenta primeiro o DirectShow: com o backend
+    padrão (MSMF) algumas câmeras, como a Iriun Webcam, abrem mas não
+    entregam nenhum frame."""
+    backends = [cv2.CAP_DSHOW, cv2.CAP_ANY] if os.name == "nt" else [cv2.CAP_ANY]
+    for backend in backends:
+        cap = cv2.VideoCapture(indice, backend)
+        if cap.isOpened():
+            for _ in range(20):  # a câmera pode demorar alguns frames para "acordar"
+                ok, _frame = cap.read()
+                if ok:
+                    return cap
+        cap.release()
+    return None
+
+
+def proximo_indice(pasta):
+    """Próximo número livre para nomear as imagens da pasta (0.jpg, 1.jpg, ...)."""
+    numeros = [int(os.path.splitext(a)[0]) for a in os.listdir(pasta)
+               if os.path.splitext(a)[0].isdigit()]
+    return max(numeros, default=-1) + 1
+
+
+def salvar_amostra_teste(recorte_bgr, pasta):
+    """Salva o recorte central redimensionado para 224x224 (igual às amostras
+    do Teachable Machine) e devolve o caminho do arquivo."""
+    os.makedirs(pasta, exist_ok=True)
+    img = cv2.resize(recorte_bgr, (TAMANHO_ENTRADA, TAMANHO_ENTRADA), interpolation=cv2.INTER_AREA)
+    caminho = os.path.join(pasta, f"{proximo_indice(pasta)}.jpg")
+    cv2.imwrite(caminho, img)
+    return caminho
+
+
 def cor_da_classe(nome):
     return CORES.get(nome.lower(), (255, 255, 255))
 
@@ -137,6 +173,8 @@ def main():
     parser.add_argument("--camera", type=int, default=0, help="índice da webcam (0, 1, ...)")
     parser.add_argument("--suavizacao", type=int, default=5,
                         help="nº de frames para média das previsões (reduz a 'tremedeira')")
+    parser.add_argument("--teste", default="teste",
+                        help="pasta onde as teclas 1..4 salvam as amostras de teste")
     args = parser.parse_args()
 
     print("Carregando modelo...")
@@ -144,9 +182,12 @@ def main():
     nomes = carregar_labels(args.labels)
     print("Classes:", nomes)
 
-    cap = cv2.VideoCapture(args.camera)
-    if not cap.isOpened():
-        raise SystemExit(f"Não foi possível abrir a webcam {args.camera}.")
+    cap = abrir_camera(args.camera)
+    if cap is None:
+        raise SystemExit(
+            f"Não foi possível ler a webcam {args.camera}. Confira se ela não está aberta "
+            "em outro programa (navegador, Teams, OBS), se o app do celular está conectado "
+            "(no caso da Iriun) ou tente outro índice com --camera 1.")
 
     historico = deque(maxlen=max(1, args.suavizacao))
     gravador = None
@@ -154,15 +195,26 @@ def main():
     fps = 0.0
     os.makedirs("videos", exist_ok=True)
     os.makedirs("prints", exist_ok=True)
+    ultima_captura = 0.0
+    capturas = {n: 0 for n in nomes}  # amostras salvas nesta execução
+    aviso, aviso_ate = "", 0.0
 
+    falhas_seguidas = 0
     print("Pressione R para gravar, S para print, Q para sair.")
+    print("Teclas de captura do conjunto de teste:",
+          ", ".join(f"{i + 1} = {n}" for i, n in enumerate(nomes[:9])))
     while True:
         ok, frame = cap.read()
         if not ok:
-            print("Falha ao ler a webcam.")
-            break
+            falhas_seguidas += 1
+            if falhas_seguidas >= 30:  # tolera falhas momentâneas (ex.: Wi-Fi da Iriun)
+                print("Falha ao ler a webcam: a câmera parou de enviar imagens.")
+                break
+            continue
+        falhas_seguidas = 0
 
         recorte, caixa = recorte_central_quadrado(frame)
+        recorte_limpo = recorte.copy()  # o painel é desenhado por cima do frame
         probs = modelo.predict(preprocessar(recorte), verbose=0)[0]
 
         # Média das últimas previsões para estabilizar o resultado
@@ -178,6 +230,11 @@ def main():
 
         if gravador is not None:
             gravador.write(frame)
+
+        # Aviso da última captura (fica fora do vídeo gravado)
+        if time.time() < aviso_ate:
+            cv2.putText(frame, aviso, (10, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
+                        (0, 255, 255), 2, cv2.LINE_AA)
 
         cv2.imshow("Classificador de Parafusos - Teachable Machine", frame)
         tecla = cv2.waitKey(1) & 0xFF
@@ -198,6 +255,15 @@ def main():
             nome_arq = datetime.now().strftime("prints/print_%Y%m%d_%H%M%S.png")
             cv2.imwrite(nome_arq, frame)
             print("Print salvo em", nome_arq)
+        elif ord("1") <= tecla <= ord("9") and tecla - ord("1") < len(nomes):
+            if agora - ultima_captura >= INTERVALO_CAPTURA:
+                classe = nomes[tecla - ord("1")]
+                caminho = salvar_amostra_teste(recorte_limpo, os.path.join(args.teste, classe))
+                capturas[classe] += 1
+                ultima_captura = agora
+                aviso = f"Teste/{classe}: {capturas[classe]} salvas nesta sessao"
+                aviso_ate = agora + 1.5
+                print("Amostra de teste salva em", caminho)
 
     if gravador is not None:
         gravador.release()

@@ -7,3 +7,5 @@ __pycache__/
 
 # Vídeos gravados pelo classificador (tecla R) - são grandes; o link vai no README
 videos/
+
+relatorio/

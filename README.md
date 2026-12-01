@@ -33,10 +33,10 @@ nada na frente da câmera.
 
    | Classe     | Amostras |
    |------------|---------:|
-   | Fenda      | 1005     |
-   | Phillips   | 1006     |
-   | Allen      | 1005     |
-   | Background | 1003     |
+   | Fenda      | 1007     |
+   | Phillips   | 1018     |
+   | Allen      | 1002     |
+   | Background | 1005     |
 
 3. Para o modelo generalizar, as amostras foram coletadas com **variação de
    iluminação** (luz natural, lâmpada, sombra), **variação de distância**
@@ -124,9 +124,6 @@ python avaliar_modelo.py --teste teste
 O script mostra a acurácia, a precisão, o recall e o F1 de cada classe, além da
 matriz de confusão, e salva a matriz em `matriz_confusao.png`.
 
-## Vídeo de demonstração
-
-🎥 **Link do vídeo:** _(adicionar aqui)_
 
 ## Resultados
 
@@ -203,3 +200,8 @@ quadrado central, e o fundo do treino era pouco variado (sempre a mesma parede).
 - Python 3.12, TensorFlow 2.18 + tf-keras
 - OpenCV (webcam e interface)
 - NumPy e Matplotlib (métricas e gráficos)
+
+
+## 
+
+Desenvolvido por João Mateus, aluno de graduação de Engenharia de Computação.

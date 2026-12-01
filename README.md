@@ -60,7 +60,6 @@ nada na frente da câmera.
 │   ├── Fenda/  Phillips/  Allen/  Background/
 ├── teste/                    # imagens NÃO usadas no treino (uma pasta por classe)
 │   ├── Fenda/  Phillips/  Allen/  Background/
-├── relatorio/                # relatório do projeto
 └── videos/                   # vídeos gravados com a tecla R (fora do Git)
 ```
 
@@ -70,8 +69,8 @@ Requisitos: **Python 3.12** (o TensorFlow 2.18 não suporta o 3.13+) e uma webca
 
 ```powershell
 # 1. Clonar o repositório
-git clone https://github.com/<usuario>/classificador-parafusos-tm.git
-cd classificador-parafusos-tm
+git clone https://github.com/mateuscd1/projeto-parafusos-uema.git
+cd projeto-parafusos-uema
 
 # 2. Criar e ativar o ambiente virtual
 python -m venv venv
@@ -182,6 +181,26 @@ o que o modelo não conhece.
 são consistentes. A distância é o fator que mais derruba o desempenho, mais do
 que a luz.
 
+**Confiança dos erros.** O modelo erra quase com a mesma convicção com que
+acerta: a confiança média foi de 94,6% nos acertos e de 83,9% nos erros, e 25
+dos 43 erros tiveram confiança de 90% ou mais. Os fundos novos, em especial,
+foram classificados como Fenda com 96% a 99,9% de confiança.
+
+| Limiar de confiança | Imagens aceitas | Acurácia nas aceitas | Erros restantes |
+|---------------------|----------------:|---------------------:|----------------:|
+| Nenhum              | 219 (100%)      | 80,37%               | 43              |
+| 70%                 | 201 (91,8%)     | 83,08%               | 34              |
+| 90%                 | 172 (78,5%)     | 85,47%               | 25              |
+
+**Zoom digital.** Recortar só o centro do quadrado antes de classificar, sem
+retreinar o modelo, **piorou** a acurácia: 73,97% com 80% do lado e 76,26% com
+60%. O Allen melhora um pouco, mas a Fenda cai bastante, porque os parafusos
+ficam maiores do que em qualquer exemplo de treino.
+
+**Tempo de inferência.** Na CPU (AMD Ryzen 5 5600GT), `model.predict()` leva
+cerca de 104 ms por quadro (~10 FPS); chamar o modelo direto, `model(x)`, leva
+cerca de 55 ms.
+
 **Limitações.** O modelo depende de o encaixe estar visível e grande no
 quadrado central, e o fundo do treino era pouco variado (sempre a mesma parede).
 
@@ -189,10 +208,11 @@ quadrado central, e o fundo do treino era pouco variado (sempre a mesma parede).
 - Coletar o Background em mais ambientes (mesa, papel, monitor, objetos
   quaisquer) para o modelo parar de usar a Fenda como classe "de sobra".
 - Coletar mais amostras de Allen de longe, na borda do quadro e inclinado.
-- Recortar uma região menor do centro (zoom digital) antes de classificar, para
-  o encaixe ocupar mais pixels.
-- Usar um limiar de confiança: abaixo de ~70%, mostrar "incerto" em vez de
-  uma classe.
+- Aplicar aumento de dados (rotação, escala, brilho) no treino.
+- Usar zoom digital só se o modelo for retreinado com o mesmo recorte.
+- Usar um limiar de confiança (~70%) para mostrar "incerto", sabendo que ele
+  resolve só parte dos erros.
+- Trocar `model.predict()` por `model(x)` para dobrar o FPS na CPU.
 
 ## Tecnologias
 
